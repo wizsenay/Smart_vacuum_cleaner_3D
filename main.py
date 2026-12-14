@@ -1,5 +1,5 @@
 from ursina import *
-from environment import Environment
+from environment import Environment, EMPTY
 from agent import VacuumAgent
 from perception import Perception
 from decision_making import DecisionMaker
@@ -10,6 +10,11 @@ from evaluation import PerformanceEvaluator
 # ==================================
 
 app = Ursina()
+
+Sky(
+    color=color.rgb32(135, 206, 235)
+)
+
 
 window.title = 'Smart Autonomous Vacuum Cleaner - 3D'
 window.fps_counter.enabled = True
@@ -261,10 +266,26 @@ cleaning_brush = Entity(
 # ==================================
 
 EditorCamera(
-    position=(0, 22, -28),
-    rotation=(35, 0, 0)
+    position=(0, 25, -30),
+    rotation=(40, 0, 0)
 )
 
+
+# ==================================
+# LIGHTING
+# ==================================
+
+AmbientLight(
+    color=color.rgba32(110, 110, 125, 255)
+)
+
+sun = DirectionalLight(
+    rotation=(45, -45, 45),
+    color=color.rgba32(200, 195, 180, 255)
+)
+
+sun.shadows = True
+sun.shadow_map_resolution = Vec2(2048, 2048)
 
 # ==================================
 # AI INITIALIZATION
@@ -290,6 +311,130 @@ print("House dimensions:", environment.rows, "x", environment.cols)
 print("Starting position:", ai_robot.get_position())
 print("Initial dirt locations:", len(environment.dirt_locations))
 print("Initial battery:", ai_robot.battery)
+
+
+
+# ==================================
+# STATIC OBSTACLES / FURNITURE
+# ==================================
+
+static_obstacle_entities = {}
+
+
+def obstacle_grid_to_world(position):
+
+    row, col = position
+
+    x = col - (environment.cols - 1) / 2
+    z = (environment.rows - 1) / 2 - row
+
+    return Vec3(x, 0, z)
+
+
+def find_free_cell(preferred_position, room_columns):
+
+    preferred_row, preferred_col = preferred_position
+
+    available_cells = []
+
+    for row in range(2, environment.rows - 2):
+        for col in room_columns:
+
+            position = (row, col)
+
+            if (
+                environment.grid[row][col] == EMPTY
+                and position != environment.robot_start
+                and position != environment.charging_station
+            ):
+                available_cells.append(position)
+
+    if not available_cells:
+        return None
+
+    return min(
+        available_cells,
+        key=lambda position:
+            abs(position[0] - preferred_row)
+            + abs(position[1] - preferred_col)
+    )
+
+
+def create_table(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    # Main table controller and collision area
+    table = Entity(
+        position=world_position
+    )
+
+    table.collider = BoxCollider(
+        table,
+        center=Vec3(0, 0.4, 0),
+        size=Vec3(0.9, 0.8, 0.9)
+    )
+
+    # Tabletop
+    Entity(
+        parent=table,
+        model='cube',
+        color=color.rgba32(115, 75, 45, 255),
+        scale=(0.9, 0.15, 0.9),
+        position=(0, 0.7, 0)
+    )
+
+    # Four table legs
+    for x in [-0.32, 0.32]:
+        for z in [-0.32, 0.32]:
+
+            Entity(
+                parent=table,
+                model='cube',
+                color=color.rgba32(80, 55, 35, 255),
+                scale=(0.12, 0.65, 0.12),
+                position=(x, 0.325, z)
+            )
+
+    return table
+
+
+# One furniture object in each room
+furniture_locations = [
+    ((5, 5), range(2, 10)),
+    ((5, 15), range(11, 20)),
+    ((5, 25), range(21, 29))
+]
+
+for preferred_position, room_columns in furniture_locations:
+
+    obstacle_position = find_free_cell(
+        preferred_position,
+        room_columns
+    )
+
+    if obstacle_position is None:
+        print("No available furniture position!")
+        continue
+
+    row, col = obstacle_position
+
+    # Register the obstacle in the AI environment
+    environment.add_wall(row, col)
+
+    # Create its 3D representation
+    furniture = create_table(obstacle_position)
+
+    static_obstacle_entities[obstacle_position] = furniture
+
+    print("Static obstacle created:", obstacle_position)
+
+
+print(
+    "Total static obstacles:",
+    len(static_obstacle_entities)
+)
+
 
 # ==================================
 # GRID TO 3D COORDINATE CONVERSION
@@ -340,7 +485,6 @@ print("Action:", action)
 print("Selected target:", target)
 print("Calculated path:", selected_path)
 print("Path length:", len(selected_path))
-
 
 
 # ==================================
@@ -620,141 +764,6 @@ def update():
             #global autonomous_running
             autonomous_running = False
 
-"""
-# ==================================
-# AI PATH VISUALIZATION
-# ==================================
-
-#path_entities = []
-
-#for position in selected_path:
-
-#    world_position = grid_to_world(position)
-
-#   marker = Entity(
-#        model='sphere',
-#        color=color.rgba32(0, 150, 255, 180),
-#        scale=0.18,
-#        position=world_position + Vec3(0, 0.08, 0)
-#    )
-
-#    path_entities.append(marker)
-
-#print("Path markers created:", len(path_entities))
-
-
-# ==================================
-# ROBOT MOVEMENT
-# ==================================
-
-#ROBOT_SPEED = 5
-
-#def update():
-#    movement = Vec3(0, 0, 0)
-
-#    if held_keys['w']:
-#        movement.z += 1
-
-#    if held_keys['s']:
-#        movement.z -= 1
-
-#    if held_keys['a']:
-#        movement.x -= 1
-
-#    if held_keys['d']:
-#        movement.x += 1
-
-#    if movement.length() > 0:
-        
-#        movement = movement.normalized()
-
-#        step = movement * ROBOT_SPEED * time.dt
-
-        # Move horizontally and check collision
- #       robot.x += step.x
-
-  #      if robot.intersects().hit:
-   #         robot.x -= step.x
-
-        # Move vertically on the floor and check collision
-#       robot.z += step.z
-
-#        if robot.intersects().hit:
-#            robot.z -= step.z
-
-
-
-# ==================================
-# AUTONOMOUS ROBOT MOVEMENT
-# ==================================
-
-ROBOT_SPEED = 2.5
-
-# The first path position is the robot's current position.
-path_index = 1
-
-autonomous_running = len(selected_path) > 1
-
-
-def update():
-
-    global path_index, autonomous_running
-
-    if not autonomous_running:
-        return
-
-    # Get the next grid position
-    next_position = selected_path[path_index]
-
-    # Convert it to a 3D world position
-    target_position = grid_to_world(next_position)
-
-    # Calculate direction and distance
-    direction = target_position - robot.position
-    distance = direction.length()
-
-    # Calculate movement for this frame
-    step_distance = ROBOT_SPEED * time.dt
-
-    if distance <= step_distance:
-
-        # Reach the waypoint exactly
-        robot.position = target_position
-
-        # Update the AI agent only once per waypoint
-        ai_robot.move_to(next_position)
-
-        print("Robot reached:", next_position)
-        print("Battery:", ai_robot.battery)
-
-        path_index += 1
-
-        # Check whether the target has been reached
-        if path_index >= len(selected_path):
-
-            autonomous_running = False
-
-            print("\n===== MOVEMENT COMPLETED =====")
-            print("Target reached:", ai_robot.get_position())
-            print("Remaining battery:", ai_robot.battery)
-            print("Total movements:", ai_robot.movement_count)
-
-    else:
-
-        # Move smoothly toward the next waypoint
-        movement = direction.normalized() * step_distance
-
-        robot.position += movement
-
-        # Check physical collision
-        if robot.intersects().hit:
-
-            robot.position -= movement
-            autonomous_running = False
-
-            print("Movement stopped: obstacle detected!")
-
-"""
 # ==================================
 # RUN
 # ==================================
