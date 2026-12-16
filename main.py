@@ -272,6 +272,93 @@ EditorCamera(
 
 
 # ==================================
+# LIVE AI DASHBOARD - PANEL
+# ==================================
+
+dashboard_panel = Entity(
+    parent=camera.ui,
+    model='quad',
+    position=(0.68, 0.12, 1),
+    scale=(0.42, 0.68),
+    color=color.rgba32(20, 30, 45, 220)
+)
+
+# Dashboard title
+dashboard_title = Text(
+    parent=camera.ui,
+    text="SMART VACUUM CLEANER",
+    position=(0.48, 0.40),
+    scale=0.85,
+    color=color.azure
+)
+
+# Small subtitle
+dashboard_subtitle = Text(
+    parent=camera.ui,
+    text="LIVE AI MONITOR",
+    position=(0.48, 0.35),
+    scale=0.65,
+    color=color.light_gray
+)
+
+# Dashboard information fields
+dashboard_state = Text(
+    parent=camera.ui,
+    text="AI STATE: Loading...",
+    position=(0.48, 0.27),
+    scale=0.65,
+    color=color.white
+)
+
+dashboard_battery = Text(
+    parent=camera.ui,
+    text="BATTERY: Loading...",
+    position=(0.48, 0.21),
+    scale=0.65,
+    color=color.white
+)
+
+dashboard_progress = Text(
+    parent=camera.ui,
+    text="CLEANING: Loading...",
+    position=(0.48, 0.15),
+    scale=0.65,
+    color=color.white
+)
+
+dashboard_dirt = Text(
+    parent=camera.ui,
+    text="REMAINING DIRT: Loading...",
+    position=(0.48, 0.09),
+    scale=0.65,
+    color=color.white
+)
+
+dashboard_target = Text(
+    parent=camera.ui,
+    text="TARGET: Loading...",
+    position=(0.48, 0.03),
+    scale=0.65,
+    color=color.white
+)
+
+dashboard_movements = Text(
+    parent=camera.ui,
+    text="MOVEMENTS: Loading...",
+    position=(0.48, -0.03),
+    scale=0.65,
+    color=color.white
+)
+
+dashboard_obstacles = Text(
+    parent=camera.ui,
+    text="OBSTACLES: Loading...",
+    position=(0.48, -0.09),
+    scale=0.65,
+    color=color.white
+)
+
+# ==================================
 # LIGHTING
 # ==================================
 
@@ -332,7 +419,7 @@ def obstacle_grid_to_world(position):
 
 
 def find_free_cell(preferred_position, room_columns):
-
+    
     preferred_row, preferred_col = preferred_position
 
     available_cells = []
@@ -436,6 +523,354 @@ print(
 )
 
 
+# ==========================================
+# LIVING ROOM - TWO-CELL SOFA
+# ==========================================
+
+def find_free_footprint(preferred_position, room_columns, width=2):
+
+    preferred_row, preferred_col = preferred_position
+    available_positions = []
+
+    for row in range(2, environment.rows - 2):
+        for col in room_columns:
+
+            footprint = [
+                (row, col + offset)
+                for offset in range(width)
+            ]
+
+            # Ensure the entire footprint is inside the room
+            if not all(
+                0 <= c < environment.cols
+                and c in room_columns
+                for r, c in footprint
+            ):
+                continue
+
+            # Every cell must be free
+            if all(
+                environment.grid[r][c] == EMPTY
+                and (r, c) != environment.robot_start
+                and (r, c) != environment.charging_station
+                for r, c in footprint
+            ):
+                available_positions.append((row, col))
+
+    if not available_positions:
+        return None
+
+    return min(
+        available_positions,
+        key=lambda p:
+            abs(p[0] - preferred_row)
+            + abs(p[1] - preferred_col)
+    )
+
+
+def create_sofa(position):
+
+    row, col = position
+
+    # Center the sofa across two grid cells
+    world_position = obstacle_grid_to_world(position)
+    world_position.x += 0.5
+
+    sofa = Entity(position=world_position)
+
+    sofa.collider = BoxCollider(
+        sofa,
+        center=Vec3(0, 0.4, 0),
+        size=Vec3(1.9, 0.8, 0.9)
+    )
+
+    sofa_color = color.rgba32(65, 95, 135, 255)
+    dark_color = color.rgba32(45, 70, 105, 255)
+
+    # Main seat
+    Entity(
+        parent=sofa,
+        model='cube',
+        color=sofa_color,
+        scale=(1.75, 0.25, 0.78),
+        position=(0, 0.35, 0)
+    )
+
+    # Backrest
+    Entity(
+        parent=sofa,
+        model='cube',
+        color=dark_color,
+        scale=(1.75, 0.65, 0.18),
+        position=(0, 0.65, -0.30)
+    )
+
+    # Two seat cushions
+    for x in [-0.43, 0.43]:
+        Entity(
+            parent=sofa,
+            model='cube',
+            color=color.rgba32(85, 120, 160, 255),
+            scale=(0.82, 0.10, 0.65),
+            position=(x, 0.49, 0.02)
+        )
+
+    # Left and right armrests
+    for x in [-0.87, 0.87]:
+        Entity(
+            parent=sofa,
+            model='cube',
+            color=dark_color,
+            scale=(0.18, 0.45, 0.78),
+            position=(x, 0.43, 0)
+        )
+
+    # Sofa legs
+    for x in [-0.78, 0.78]:
+        for z in [-0.30, 0.30]:
+            Entity(
+                parent=sofa,
+                model='cube',
+                color=color.rgba32(65, 45, 30, 255),
+                scale=(0.09, 0.20, 0.09),
+                position=(x, 0.10, z)
+            )
+
+    return sofa
+
+
+# Find two neighboring free cells
+sofa_position = find_free_footprint(
+    (8, 5),
+    range(2, 10),
+    width=2
+)
+
+if sofa_position is not None:
+
+    row, col = sofa_position
+
+    sofa_entity = create_sofa(sofa_position)
+
+    # Register BOTH cells as obstacles
+    for offset in range(2):
+        obstacle_cell = (row, col + offset)
+
+        environment.add_wall(*obstacle_cell)
+
+        static_obstacle_entities[obstacle_cell] = sofa_entity
+
+    print("Two-cell sofa created:", sofa_position)
+
+else:
+    print("No available space for the sofa!")
+
+
+# ==========================================
+# LIVING ROOM - SINGLE SEAT ARMCHAIR
+# ==========================================
+
+def create_armchair(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    chair = Entity(position=world_position)
+
+    chair.collider = BoxCollider(
+        chair,
+        center=Vec3(0, 0.4, 0),
+        size=Vec3(0.9, 0.8, 0.9)
+    )
+
+    sofa_color = color.rgba32(65, 95, 135, 255)
+    dark_color = color.rgba32(45, 70, 105, 255)
+
+    # Seat
+    Entity(
+        parent=chair,
+        model='cube',
+        color=sofa_color,
+        scale=(0.78, 0.25, 0.78),
+        position=(0, 0.35, 0)
+    )
+
+    # Backrest
+    Entity(
+        parent=chair,
+        model='cube',
+        color=dark_color,
+        scale=(0.78, 0.65, 0.18),
+        position=(0, 0.65, -0.30)
+    )
+
+    # Armrests
+    for x in [-0.36, 0.36]:
+        Entity(
+            parent=chair,
+            model='cube',
+            color=dark_color,
+            scale=(0.16, 0.45, 0.78),
+            position=(x, 0.43, 0)
+        )
+
+    # Legs
+    for x in [-0.30, 0.30]:
+        for z in [-0.30, 0.30]:
+            Entity(
+                parent=chair,
+                model='cube',
+                color=color.rgba32(65, 45, 30, 255),
+                scale=(0.08, 0.20, 0.08),
+                position=(x, 0.10, z)
+            )
+
+    return chair
+
+# ==================================
+# LIVING ROOM TV STAND
+# ==================================
+
+def create_tv_stand(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    stand = Entity(position=world_position)
+
+    # Collision boundary
+    stand.collider = BoxCollider(
+        stand,
+        center=Vec3(0, 0.35, 0),
+        size=Vec3(0.95, 0.7, 0.9)
+    )
+
+    # Wooden cabinet
+    Entity(
+        parent=stand,
+        model='cube',
+        color=color.rgba32(105, 65, 40, 255),
+        scale=(0.95, 0.35, 0.65),
+        position=(0, 0.25, 0)
+    )
+
+    # Cabinet top
+    Entity(
+        parent=stand,
+        model='cube',
+        color=color.rgba32(135, 90, 55, 255),
+        scale=(1.0, 0.07, 0.7),
+        position=(0, 0.46, 0)
+    )
+
+    # TV screen
+    Entity(
+        parent=stand,
+        model='cube',
+        color=color.rgba32(15, 20, 28, 255),
+        scale=(0.85, 0.55, 0.08),
+        position=(0, 0.82, -0.12)
+    )
+
+    # TV display
+    Entity(
+        parent=stand,
+        model='cube',
+        color=color.rgba32(35, 75, 105, 255),
+        scale=(0.78, 0.47, 0.015),
+        position=(0, 0.82, -0.075)
+    )
+
+    # TV base
+    Entity(
+        parent=stand,
+        model='cube',
+        color=color.rgba32(25, 25, 25, 255),
+        scale=(0.3, 0.04, 0.2),
+        position=(0, 0.55, -0.12)
+    )
+
+    return stand
+
+
+tv_stand_position = find_free_cell(
+    (3, 5),
+    range(2, 10)
+)
+
+if tv_stand_position is not None:
+
+    row, col = tv_stand_position
+    environment.add_wall(row, col)
+
+    tv_stand_entity = create_tv_stand(
+        tv_stand_position
+    )
+
+    static_obstacle_entities[tv_stand_position] = tv_stand_entity
+
+    print("TV stand created:", tv_stand_position)
+
+else:
+    print("No available location for the TV stand!")
+
+# ==================================
+# LIVING ROOM COFFEE TABLE
+# ==================================
+
+def create_coffee_table(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    table = Entity(position=world_position)
+
+    # Collision boundary
+    table.collider = BoxCollider(
+        table,
+        center=Vec3(0, 0.25, 0),
+        size=Vec3(0.9, 0.5, 0.9)
+    )
+
+    # Tabletop
+    Entity(
+        parent=table,
+        model='cube',
+        color=color.rgba32(115, 75, 45, 255),
+        scale=(0.9, 0.12, 0.75),
+        position=(0, 0.48, 0)
+    )
+
+    # Four legs
+    for x in [-0.32, 0.32]:
+        for z in [-0.25, 0.25]:
+            Entity(
+                parent=table,
+                model='cube',
+                color=color.rgba32(75, 45, 25, 255),
+                scale=(0.08, 0.45, 0.08),
+                position=(x, 0.23, z)
+            )
+
+    return table
+
+
+coffee_table_position = find_free_cell(
+    (8, 7),
+    range(2, 10)
+)
+
+if coffee_table_position is not None:
+    row, col = coffee_table_position
+    environment.add_wall(row, col)
+
+    coffee_table_entity = create_coffee_table(
+        coffee_table_position
+    )
+
+    static_obstacle_entities[coffee_table_position] = coffee_table_entity
+
+    print("Coffee table created:", coffee_table_position)
+else:
+    print("No available location for the coffee table!")
+
 # ==================================
 # GRID TO 3D COORDINATE CONVERSION
 # ==================================
@@ -502,6 +937,7 @@ current_path = selected_path
 
 path_index = 1
 path_entities = []
+dynamic_obstacle_entities = {}
 
 autonomous_running = True
 is_charging = False
@@ -510,6 +946,57 @@ charge_timer = 0
 
 # Track execution time
 simulation_start_time = pytime.time()
+
+# ==================================
+# LIVE DASHBOARD UPDATE
+# ==================================
+
+def update_dashboard():
+
+    # AI state
+    dashboard_state.text = (
+        f"AI STATE: {ai_robot.state}"
+    )
+
+    # Battery
+    dashboard_battery.text = (
+        f"BATTERY: {ai_robot.battery}%"
+    )
+
+    # Cleaning progress
+    progress = (
+        len(ai_robot.cleaned_cells)
+        / ai_robot.total_dirt
+    ) * 100
+
+    dashboard_progress.text = (
+        f"CLEANING: {progress:.1f}%"
+    )
+
+    # Remaining dirt
+    dashboard_dirt.text = (
+        f"REMAINING DIRT: {len(environment.dirt_locations)}"
+    )
+
+    # Current target
+    dashboard_target.text = (
+        f"TARGET: {current_target}"
+    )
+
+    # Movement count
+    dashboard_movements.text = (
+        f"MOVEMENTS: {ai_robot.movement_count}"
+    )
+
+    # Total furniture and dynamic obstacles
+    obstacle_count = (
+        len(static_obstacle_entities)
+        + len(dynamic_obstacle_entities)
+    )
+
+    dashboard_obstacles.text = (
+        f"OBSTACLES: {obstacle_count}"
+    )
 
 
 # ==================================
@@ -671,6 +1158,92 @@ draw_path(current_path)
 
 
 # ==================================
+# DYNAMIC OBSTACLES
+# ==================================
+
+def create_dynamic_obstacle(position):
+
+    world_position = grid_to_world(position)
+
+    obstacle = Entity(
+        position=world_position
+    )
+
+    obstacle.collider = BoxCollider(
+        obstacle,
+        center=Vec3(0, 0.4, 0),
+        size=Vec3(0.7, 0.8, 0.7)
+    )
+
+    # Visible obstacle
+    Entity(
+        parent=obstacle,
+        model='cube',
+        color=color.rgba32(220, 100, 45, 255),
+        scale=(0.7, 0.8, 0.7),
+        position=(0, 0.4, 0)
+    )
+
+    dynamic_obstacle_entities[position] = obstacle
+
+    # Register obstacle in AI environment
+    row, col = position
+    environment.add_wall(row, col)
+
+    print("\nDYNAMIC OBSTACLE CREATED:", position)
+
+
+def add_dynamic_obstacle():
+
+    global autonomous_running
+
+    if not autonomous_running or is_charging:
+        print("Cannot add obstacle right now.")
+        return
+
+    # Find a future cell on the current route.
+    # Keep enough distance from the robot.
+    candidates = current_path[path_index + 2:]
+
+    obstacle_position = None
+
+    for position in candidates:
+
+        if (
+            environment.grid[position[0]][position[1]] == EMPTY
+            and position not in environment.dirt_locations
+            and position != environment.charging_station
+            and position != ai_robot.get_position()
+        ):
+
+            obstacle_position = position
+            break
+
+    if obstacle_position is None:
+
+        print("No suitable future route cell for obstacle.")
+        return
+
+    # Create the obstacle
+    create_dynamic_obstacle(obstacle_position)
+
+    # Recalculate the AI route
+    print("\nRECALCULATING AI PATH...")
+
+    choose_next_action()
+
+
+# ==================================
+# KEYBOARD CONTROL
+# ==================================
+
+def input(key):
+
+    if key == 'o':
+
+        add_dynamic_obstacle()
+
+# ==================================
 # ROBOT UPDATE LOOP
 # ==================================
 
@@ -680,6 +1253,9 @@ def update():
     global is_charging
     global charge_timer
     global autonomous_running
+
+    # Refresh dashboard every frame
+    update_dashboard()
 
     if not autonomous_running:
         return
