@@ -524,6 +524,355 @@ print(
 
 
 # ==========================================
+# DINING ROOM - LARGE DINING TABLE
+# ==========================================
+
+
+def create_dining_table(position, rotation=0):
+
+    world_position = obstacle_grid_to_world(position)
+
+    if rotation in (90, 270):
+        world_position.x += 0.5
+        world_position.z -= 1.0
+    else:
+        world_position.x += 1.0
+        world_position.z -= 0.5
+
+    table = Entity(
+        position=world_position,
+        rotation_y=rotation
+    )
+
+    table.collider = BoxCollider(
+        table,
+        center=Vec3(0, 0.4, 0),
+        size=Vec3(2.9, 0.8, 1.9)
+    )
+
+    wood_color = color.rgba32(125, 85, 50, 255)
+    dark_wood = color.rgba32(75, 50, 30, 255)
+
+    # Tabletop
+    Entity(
+        parent=table,
+        model='cube',
+        color=wood_color,
+        scale=(2.8, 0.15, 1.8),
+        position=(0, 0.7, 0)
+    )
+
+    # Four legs
+    for x in [-1.25, 1.25]:
+        for z in [-0.75, 0.75]:
+
+            Entity(
+                parent=table,
+                model='cube',
+                color=dark_wood,
+                scale=(0.15, 0.65, 0.15),
+                position=(x, 0.325, z)
+            )
+
+    return table
+
+
+# ==========================================
+# DINING ROOM - DINING CHAIR
+# ==========================================
+
+def create_dining_chair(position, rotation=0):
+
+    world_position = obstacle_grid_to_world(position)
+
+    chair = Entity(
+        position=world_position,
+        rotation_y=rotation
+    )
+
+    chair.collider = BoxCollider(
+        chair,
+        center=Vec3(0, 0.4, 0),
+        size=Vec3(0.85, 0.8, 0.85)
+    )
+
+    seat_color = color.rgba32(125, 85, 50, 255)
+    dark_color = color.rgba32(75, 50, 30, 255)
+
+    # Seat
+    Entity(
+        parent=chair,
+        model='cube',
+        color=seat_color,
+        scale=(0.78, 0.15, 0.78),
+        position=(0, 0.45, 0)
+    )
+
+    # Backrest
+    Entity(
+        parent=chair,
+        model='cube',
+        color=dark_color,
+        scale=(0.78, 0.75, 0.12),
+        position=(0, 0.82, -0.32)
+    )
+
+    # Four legs
+    for x in [-0.30, 0.30]:
+        for z in [-0.30, 0.30]:
+
+            Entity(
+                parent=chair,
+                model='cube',
+                color=dark_color,
+                scale=(0.09, 0.45, 0.09),
+                position=(x, 0.225, z)
+            )
+
+    return chair
+
+
+def find_free_rectangle(
+    preferred_position,
+    room_columns,
+    width=3,
+    depth=2,
+    rotation=0
+):
+
+    preferred_row, preferred_col = preferred_position
+
+    # A 90-degree rotation swaps width and depth
+    if rotation in (90, 270):
+        footprint_width = depth
+        footprint_depth = width
+    else:
+        footprint_width = width
+        footprint_depth = depth
+
+    available_positions = []
+
+    for row in range(2, environment.rows - footprint_depth - 2):
+        for col in room_columns:
+
+            footprint = [
+                (row + r, col + c)
+                for r in range(footprint_depth)
+                for c in range(footprint_width)
+            ]
+
+            if not all(
+                0 <= r < environment.rows
+                and 0 <= c < environment.cols
+                and c in room_columns
+                for r, c in footprint
+            ):
+                continue
+
+            if all(
+                environment.grid[r][c] == EMPTY
+                and (r, c) != environment.robot_start
+                and (r, c) != environment.charging_station
+                for r, c in footprint
+            ):
+                available_positions.append((row, col))
+
+    if not available_positions:
+        return None
+
+    return min(
+        available_positions,
+        key=lambda p:
+            abs(p[0] - preferred_row)
+            + abs(p[1] - preferred_col)
+    )
+
+
+def place_dining_table(
+    preferred_position,
+    room_columns,
+    rotation=0
+):
+
+    dining_position = find_free_rectangle(
+        preferred_position,
+        room_columns,
+        width=3,
+        depth=2,
+        rotation=rotation
+    )
+
+    if dining_position is None:
+        print("No available space for dining table near:",
+              preferred_position)
+        return None
+
+    row, col = dining_position    
+    
+    if rotation in (90, 270):
+        footprint_width = 2
+        footprint_depth = 3
+    else:
+        footprint_width = 3
+        footprint_depth = 2
+
+    dining_table = create_dining_table(
+        dining_position,
+        rotation
+    )
+    dining_table.grid_position = dining_position
+
+    for r in range(footprint_depth):
+        for c in range(footprint_width):
+
+            obstacle_cell = (row + r, col + c)
+
+            environment.add_wall(*obstacle_cell)
+
+            static_obstacle_entities[obstacle_cell] = dining_table
+
+    print(
+        f"Dining table created at {dining_position}, "
+        f"rotation={rotation}, "
+        f"footprint={footprint_depth}x{footprint_width}"
+    )
+
+    return dining_table
+
+
+# ==========================================
+# PLACE CHAIRS AROUND DINING TABLE
+# ==========================================
+
+def place_dining_chairs(
+    table_position,
+    room_columns,
+    rotation=0
+):
+
+    row, col = table_position
+
+    if rotation in (90, 270):
+
+        # Table occupies 3 rows x 2 columns
+        chair_positions = []
+
+        for offset in range(3):
+
+            # Left side of the table
+            chair_positions.append(
+                ((row + offset, col - 1), 90)
+            )
+
+            # Right side of the table
+            chair_positions.append(
+                ((row + offset, col + 2), 270)
+            )
+
+    else:
+
+        # Table occupies 2 rows x 3 columns
+        chair_positions = []
+
+        for offset in range(3):
+
+            # Upper side of the table
+            chair_positions.append(
+                ((row - 1, col + offset), 180)
+            )
+
+            # Lower side of the table
+            chair_positions.append(
+                ((row + 2, col + offset), 0)
+            )
+
+    created_chairs = 0
+
+    for position, chair_rotation in chair_positions:
+
+        chair_row, chair_col = position
+
+        # Check whether the chair position is valid
+        if not (
+            0 <= chair_row < environment.rows
+            and 0 <= chair_col < environment.cols
+            and chair_col in room_columns
+        ):
+            print("Chair outside room:", position)
+            continue
+
+        # Check whether the cell is free
+        if (
+            environment.grid[chair_row][chair_col] != EMPTY
+            or position == environment.robot_start
+            or position == environment.charging_station
+        ):
+            print("Chair position occupied:", position)
+            continue
+
+        # Create chair
+        chair_entity = create_dining_chair(
+            position,
+            chair_rotation
+        )
+
+        # Register as AI obstacle
+        environment.add_wall(
+            chair_row,
+            chair_col
+        )
+
+        static_obstacle_entities[position] = chair_entity
+
+        created_chairs += 1
+
+        print("Dining chair created:", position)
+
+    print(
+        f"Created {created_chairs} of "
+        f"{len(chair_positions)} chairs."
+    )
+
+
+# ==========================================
+# PLACE TWO DINING TABLES
+# ==========================================
+
+# Living room / Salon
+salon_dining_table = place_dining_table(
+    preferred_position=(14, 2),
+    room_columns=range(2, 10),
+    rotation=0
+)
+
+# Middle room
+middle_dining_table = place_dining_table(
+    preferred_position=(4, 12),
+    room_columns=range(11, 20),
+    rotation=90
+)
+
+
+# ==========================================
+# PLACE CHAIRS AROUND BOTH DINING TABLES
+# ==========================================
+
+if salon_dining_table is not None:
+    place_dining_chairs(
+        salon_dining_table.grid_position,
+        range(2, 10),
+        rotation=0
+    )
+
+if middle_dining_table is not None:
+    place_dining_chairs(
+        middle_dining_table.grid_position,
+        range(11, 20),
+        rotation=90
+    )
+
+
+# ==========================================
 # LIVING ROOM - TWO-CELL SOFA
 # ==========================================
 
@@ -727,7 +1076,7 @@ left_sofa = place_two_cell_sofa(
 
 # New right-side sofa - rotated 90 degrees
 right_sofa = place_two_cell_sofa(
-    preferred_position=(4, 8),
+    preferred_position=(4, 7),
     room_columns=living_room_columns,
     rotation=270
 )
