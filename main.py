@@ -489,8 +489,8 @@ def create_table(position):
 # One furniture object in each room
 furniture_locations = [
     ((5, 5), range(2, 10)),
-    ((5, 15), range(11, 20)),
-    ((5, 25), range(21, 29))
+    #((5, 15), range(11, 20)),
+    #((5, 25), range(21, 29))
 ]
 
 for preferred_position, room_columns in furniture_locations:
@@ -527,22 +527,34 @@ print(
 # LIVING ROOM - TWO-CELL SOFA
 # ==========================================
 
-def find_free_footprint(preferred_position, room_columns, width=2):
 
+def find_free_footprint(
+    preferred_position,
+    room_columns,
+    width=2,
+    orientation="horizontal"
+):
     preferred_row, preferred_col = preferred_position
     available_positions = []
 
     for row in range(2, environment.rows - 2):
         for col in room_columns:
 
-            footprint = [
-                (row, col + offset)
-                for offset in range(width)
-            ]
+            if orientation == "horizontal":
+                footprint = [
+                    (row, col + offset)
+                    for offset in range(width)
+                ]
+            else:
+                footprint = [
+                    (row + offset, col)
+                    for offset in range(width)
+                ]
 
-            # Ensure the entire footprint is inside the room
+            # Check that every cell is inside the room and grid
             if not all(
-                0 <= c < environment.cols
+                0 <= r < environment.rows
+                and 0 <= c < environment.cols
                 and c in room_columns
                 for r, c in footprint
             ):
@@ -568,15 +580,22 @@ def find_free_footprint(preferred_position, room_columns, width=2):
     )
 
 
-def create_sofa(position):
+def create_sofa(position, rotation=0):
 
     row, col = position
-
-    # Center the sofa across two grid cells
     world_position = obstacle_grid_to_world(position)
-    world_position.x += 0.5
 
-    sofa = Entity(position=world_position)
+    if rotation == 0:
+        # Center across two horizontal cells
+        world_position.x += 0.5
+    else:
+        # Center across two vertical cells
+        world_position.z -= 0.5
+
+    sofa = Entity(
+        position=world_position,
+        rotation_y=rotation
+    )
 
     sofa.collider = BoxCollider(
         sofa,
@@ -615,7 +634,7 @@ def create_sofa(position):
             position=(x, 0.49, 0.02)
         )
 
-    # Left and right armrests
+    # Armrests
     for x in [-0.87, 0.87]:
         Entity(
             parent=sofa,
@@ -625,7 +644,7 @@ def create_sofa(position):
             position=(x, 0.43, 0)
         )
 
-    # Sofa legs
+    # Legs
     for x in [-0.78, 0.78]:
         for z in [-0.30, 0.30]:
             Entity(
@@ -639,31 +658,81 @@ def create_sofa(position):
     return sofa
 
 
-# Find two neighboring free cells
-sofa_position = find_free_footprint(
-    (8, 5),
-    range(2, 10),
-    width=2
-)
+def place_two_cell_sofa(preferred_position, room_columns, rotation=0):
 
-if sofa_position is not None:
+    orientation = "horizontal" if rotation == 0 else "vertical"
+
+    sofa_position = find_free_footprint(
+        preferred_position,
+        room_columns,
+        width=2,
+        orientation=orientation
+    )
+
+    if sofa_position is None:
+        print("No available space for sofa near:", preferred_position)
+        return None
 
     row, col = sofa_position
 
-    sofa_entity = create_sofa(sofa_position)
+    sofa_entity = create_sofa(
+        sofa_position,
+        rotation=rotation
+    )
 
-    # Register BOTH cells as obstacles
-    for offset in range(2):
-        obstacle_cell = (row, col + offset)
+    # Register both occupied cells in the AI environment
+    if orientation == "horizontal":
+        footprint = [
+            (row, col),
+            (row, col + 1)
+        ]
+    else:
+        footprint = [
+            (row, col),
+            (row + 1, col)
+        ]
 
+    for obstacle_cell in footprint:
         environment.add_wall(*obstacle_cell)
-
         static_obstacle_entities[obstacle_cell] = sofa_entity
 
-    print("Two-cell sofa created:", sofa_position)
+    print(
+        f"Sofa created at {sofa_position}, "
+        f"rotation={rotation}, footprint={footprint}"
+    )
 
-else:
-    print("No available space for the sofa!")
+    return sofa_entity
+
+
+
+# ==========================================
+# PLACE THREE LIVING ROOM SOFAS
+# ==========================================
+
+living_room_columns = range(2, 10)
+
+# Original sofa - horizontal
+main_sofa = place_two_cell_sofa(
+    preferred_position=(7, 5),
+    room_columns=living_room_columns,
+    rotation=0
+)
+
+# New left-side sofa - rotated 90 degrees
+left_sofa = place_two_cell_sofa(
+    preferred_position=(4, 3),
+    room_columns=living_room_columns,
+    rotation=90
+)
+
+# New right-side sofa - rotated 90 degrees
+right_sofa = place_two_cell_sofa(
+    preferred_position=(4, 8),
+    room_columns=living_room_columns,
+    rotation=270
+)
+
+
 
 
 # ==========================================
@@ -725,6 +794,35 @@ def create_armchair(position):
             )
 
     return chair
+
+
+# ==========================================
+# PLACE LIVING ROOM ARMCHAIR
+# ==========================================
+
+armchair_position = find_free_cell(
+    (7, 4),
+    range(2, 10)
+)
+
+if armchair_position is not None:
+
+    row, col = armchair_position
+
+    armchair_entity = create_armchair(
+        armchair_position
+    )
+
+    # Register the armchair as an AI obstacle
+    environment.add_wall(row, col)
+
+    static_obstacle_entities[armchair_position] = armchair_entity
+
+    print("Living room armchair created:", armchair_position)
+
+else:
+    print("No available location for the armchair!")
+
 
 # ==================================
 # LIVING ROOM TV STAND
@@ -853,7 +951,7 @@ def create_coffee_table(position):
 
 
 coffee_table_position = find_free_cell(
-    (8, 7),
+    (7, 7),
     range(2, 10)
 )
 
