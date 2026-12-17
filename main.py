@@ -1318,6 +1318,226 @@ if coffee_table_position is not None:
 else:
     print("No available location for the coffee table!")
 
+
+# ==========================================
+# KITCHEN - CABINET AND COUNTERTOP
+# ==========================================
+
+def create_kitchen_cabinet(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    # Center across three horizontal grid cells
+    world_position.x += 1.0
+
+    cabinet = Entity(position=world_position)
+
+    cabinet.collider = BoxCollider(
+        cabinet,
+        center=Vec3(0, 0.45, 0),
+        size=Vec3(2.9, 0.9, 0.9)
+    )
+
+    wood_color = color.rgba32(125, 85, 55, 255)
+    dark_color = color.rgba32(80, 55, 35, 255)
+    counter_color = color.rgba32(190, 185, 175, 255)
+
+    # Main cabinet body
+    Entity(
+        parent=cabinet,
+        model='cube',
+        color=wood_color,
+        scale=(2.8, 0.8, 0.85),
+        position=(0, 0.4, 0)
+    )
+
+    # Countertop
+    Entity(
+        parent=cabinet,
+        model='cube',
+        color=counter_color,
+        scale=(2.95, 0.12, 0.95),
+        position=(0, 0.86, 0)
+    )
+
+    # Cabinet doors
+    for x in [-0.9, 0, 0.9]:
+
+        Entity(
+            parent=cabinet,
+            model='cube',
+            color=dark_color,
+            scale=(0.75, 0.55, 0.035),
+            position=(x, 0.42, -0.44)
+        )
+
+    return cabinet
+
+# ==========================================
+# PLACE KITCHEN CABINETS
+# ==========================================
+
+kitchen_columns = range(11, 20)
+
+kitchen_cabinet_position = find_free_rectangle(
+    preferred_position=(2, 16),
+    room_columns=kitchen_columns,
+    width=3,
+    depth=1,
+    rotation=0
+)
+
+if kitchen_cabinet_position is not None:
+
+    row, col = kitchen_cabinet_position
+
+    kitchen_cabinet = create_kitchen_cabinet(
+        kitchen_cabinet_position
+    )
+
+    kitchen_cabinet.grid_position = kitchen_cabinet_position
+
+    # Register all three cells
+    for offset in range(3):
+
+        obstacle_cell = (row, col + offset)
+
+        environment.add_wall(*obstacle_cell)
+
+        static_obstacle_entities[obstacle_cell] = kitchen_cabinet
+
+    print(
+        "Kitchen cabinet created:",
+        kitchen_cabinet_position
+    )
+
+else:
+    print("No available space for kitchen cabinets!")
+
+
+# ==========================================
+# KITCHEN - UPPER WALL CABINETS
+# ==========================================
+
+def create_upper_kitchen_cabinet(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    # Match the lower cabinet's horizontal position
+    world_position.x += 1.0
+    world_position.y = 1.65
+
+    upper_cabinet = Entity(
+        position=world_position
+    )
+
+    cabinet_color = color.rgba32(145, 105, 70, 255)
+    door_color = color.rgba32(110, 75, 48, 255)
+
+    # Main cabinet body
+    Entity(
+        parent=upper_cabinet,
+        model='cube',
+        color=cabinet_color,
+        scale=(2.8, 0.85, 0.42)
+    )
+
+    # Three cabinet doors
+    for x in [-0.9, 0, 0.9]:
+
+        Entity(
+            parent=upper_cabinet,
+            model='cube',
+            color= color.rgb32(255, 255, 255),#door_color,
+            scale=(0.88, 0.75, 0.045),
+            position=(x, 0, -0.23)
+        )
+
+        # Small door handle
+        Entity(
+            parent=upper_cabinet,
+            model='cube',
+            color=color.rgba32(190, 170, 120, 255),
+            scale=(0.035, 0.12, 0.035),
+            position=(x + 0.30, 0, -0.27)
+        )
+
+    return upper_cabinet
+
+# ==========================================
+# PLACE UPPER KITCHEN CABINETS
+# ==========================================
+
+if kitchen_cabinet is not None:
+
+    upper_kitchen_cabinet = create_upper_kitchen_cabinet(
+        kitchen_cabinet.grid_position
+    )
+
+    print("Upper kitchen cabinets created!")
+
+
+# ==========================================
+# KITCHEN - REFRIGERATOR
+# ==========================================
+
+def create_refrigerator(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    fridge = Entity(position=world_position)
+
+    fridge.collider = BoxCollider(
+        fridge,
+        center=Vec3(0, 0.9, 0),
+        size=Vec3(0.85, 1.8, 0.85)
+    )
+
+    fridge_color = color.rgba32(185, 195, 205, 255)
+    door_color = color.rgba32(215, 220, 225, 255)
+    dark_color = color.rgba32(90, 100, 110, 255)
+
+    # Main refrigerator body
+    Entity(
+        parent=fridge,
+        model='cube',
+        color=fridge_color,
+        scale=(0.85, 1.8, 0.85),
+        position=(0, 0.9, 0)
+    )
+
+    # Refrigerator door
+    Entity(
+        parent=fridge,
+        model='cube',
+        color=door_color,
+        scale=(0.76, 1.72, 0.045),
+        position=(0, 0.9, -0.44)
+    )
+
+    # Freezer separator
+    Entity(
+        parent=fridge,
+        model='cube',
+        color=dark_color,
+        scale=(0.77, 0.025, 0.05),
+        position=(0, 1.25, -0.47)
+    )
+
+    # Door handles
+    for y in [0.85, 1.55]:
+
+        Entity(
+            parent=fridge,
+            model='cube',
+            color=dark_color,
+            scale=(0.045, 0.25, 0.055),
+            position=(0.30, y, -0.49)
+        )
+
+    return fridge
+
+
 # ==================================
 # GRID TO 3D COORDINATE CONVERSION
 # ==================================
