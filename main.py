@@ -1373,6 +1373,64 @@ def create_kitchen_cabinet(position):
 
     return cabinet
 
+
+def create_kitchen_corner_cabinet(position):
+
+    # Position represents the first cell of the vertical section
+    row, col = position
+
+    world_position = obstacle_grid_to_world(position)
+
+    # Center the cabinet across two vertical grid cells
+    world_position.z -= 0.5
+
+    cabinet = Entity(
+        position=world_position,
+        rotation_y=90
+    )
+
+    cabinet.collider = BoxCollider(
+        cabinet,
+        center=Vec3(0, 0.45, 0),
+        size=Vec3(2.9, 0.9, 0.9)
+    )
+
+    wood_color = color.rgba32(125, 85, 55, 255)
+    dark_color = color.rgba32(80, 55, 35, 255)
+    counter_color = color.rgba32(190, 185, 175, 255)
+
+    # Main cabinet body
+    Entity(
+        parent=cabinet,
+        model='cube',
+        color=wood_color,
+        scale=(2.8, 0.8, 0.85),
+        position=(0, 0.4, 0)
+    )
+
+    # Countertop
+    Entity(
+        parent=cabinet,
+        model='cube',
+        color=counter_color,
+        scale=(2.95, 0.12, 0.95),
+        position=(0, 0.86, 0)
+    )
+
+    # Cabinet doors
+    for x in [-0.9, 0, 0.9]:
+
+        Entity(
+            parent=cabinet,
+            model='cube',
+            color=dark_color,
+            scale=(0.75, 0.55, 0.035),
+            position=(x, 0.42, -0.44)
+        )
+
+    return cabinet
+
+
 # ==========================================
 # PLACE KITCHEN CABINETS
 # ==========================================
@@ -1413,6 +1471,57 @@ if kitchen_cabinet_position is not None:
 
 else:
     print("No available space for kitchen cabinets!")
+
+
+# ==========================================
+# KITCHEN - SECOND SECTION (L SHAPE)
+# ==========================================
+
+if kitchen_cabinet is not None:
+
+    row, col = kitchen_cabinet.grid_position
+
+    # The new section starts below the rightmost
+    # cell of the existing horizontal cabinet.
+    corner_position = (row + 1, col + 2)
+
+    # Find a free 1-column x 2-row footprint
+    available_position = find_free_rectangle(
+        preferred_position=corner_position,
+        room_columns=kitchen_columns,
+        width=1,
+        depth=2,
+        rotation=0
+    )
+
+    if available_position == corner_position:
+
+        corner_cabinet = create_kitchen_corner_cabinet(
+            corner_position
+        )
+
+        corner_cabinet.grid_position = corner_position
+
+        # Register both occupied cells
+        for offset in range(2):
+
+            obstacle_cell = (
+                row + 1 + offset,
+                col + 2
+            )
+
+            environment.add_wall(*obstacle_cell)
+
+            static_obstacle_entities[obstacle_cell] = corner_cabinet
+
+        print("L-shaped kitchen section created!")
+
+    else:
+        print(
+            "Could not place the kitchen corner section safely.",
+            "Available position:",
+            available_position
+        )
 
 
 # ==========================================
@@ -1686,9 +1795,86 @@ def create_kitchen_stove(parent, position):
 
     return stove
 
+# ==========================================
+# KITCHEN - FRUIT BOWL
+# ==========================================
+
+def create_fruit_bowl(parent, position):
+
+    bowl = Entity(
+        parent=parent,
+        position=position
+    )
+
+    bowl_color = color.rgba32(75, 75, 80, 255)
+
+    # Bowl base
+    Entity(
+        parent=bowl,
+        model='sphere',
+        color=bowl_color,
+        scale=(0.65, 0.18, 0.48),
+        position=(0, 0.08, 0)
+    )
+
+    fruits = [
+        (0, 0.27, 0, color.rgba32(220, 45, 35, 255)),
+        (-0.18, 0.25, 0.08, color.rgba32(240, 155, 25, 255)),
+        (0.17, 0.25, -0.08, color.rgba32(220, 45, 35, 255))
+    ]
+
+    for x, y, z, fruit_color in fruits:
+
+        Entity(
+            parent=bowl,
+            model='sphere',
+            color=fruit_color,
+            scale=0.22,
+            position=(x, y, z)
+        )
+
+    return bowl
+
 
 # ==========================================
-# PLACE SINK AND STOVE
+# KITCHEN - UTENSIL HOLDER
+# ==========================================
+
+def create_utensil_holder(parent, position):
+
+    holder = Entity(
+        parent=parent,
+        position=position
+    )
+
+    holder_color = color.rgba32(100, 100, 105, 255)
+    utensil_color = color.rgba32(155, 155, 160, 255)
+
+    # Container
+    Entity(
+        parent=holder,
+        model='cylinder',
+        color=holder_color,
+        scale=(0.28, 0.4, 0.28),
+        position=(0, 0.2, 0)
+    )
+
+    # Three cooking utensils
+    for x in [-0.09, 0, 0.09]:
+
+        Entity(
+            parent=holder,
+            model='cube',
+            color=utensil_color,
+            scale=(0.035, 0.42, 0.035),
+            position=(x, 0.55, 0)
+        )
+
+    return holder
+
+
+# ==========================================
+# PLACE SINK, HOOD AND STOVE
 # ==========================================
 
 if kitchen_cabinet is not None:
@@ -1703,11 +1889,93 @@ if kitchen_cabinet is not None:
     kitchen_stove = create_kitchen_stove(
         kitchen_cabinet,
         position=(0.70, 0.96, 0)
+    )    
+
+    create_fruit_bowl(
+        kitchen_cabinet,
+        position=(1.0, 1.0, -1.5)
     )
+    
+    create_utensil_holder(
+        kitchen_cabinet,
+        position=(-1.0, 1.0, -1.5)
+    )
+
+        
 
     print("Kitchen sink and stove created!")
 
 
+# ==========================================
+# BEDROOM - DOUBLE BED
+# ==========================================
+
+def create_bed(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    # Bed occupies 2 columns x 3 rows.
+    # Center it over those six grid cells.
+    world_position.x += 0.5
+    world_position.z -= 1.0
+
+    bed = Entity(position=world_position)
+
+    # Bed frame collider
+    bed.collider = BoxCollider(
+        bed,
+        center=Vec3(0, 0.25, 0),
+        size=Vec3(1.95, 0.5, 2.95)
+    )
+
+    wood = color.rgba32(115, 75, 45, 255)
+    dark_wood = color.rgba32(75, 48, 30, 255)
+    mattress_color = color.rgba32(235, 230, 220, 255)
+    pillow_color = color.rgba32(250, 248, 240, 255)
+
+    # Main wooden bed frame
+    Entity(
+        parent=bed,
+        model='cube',
+        color=wood,
+        scale=(2.0, 0.35, 3.0),
+        position=(0, 0.18, 0)
+    )
+
+    # Mattress
+    Entity(
+        parent=bed,
+        model='cube',
+        color=mattress_color,
+        scale=(1.85, 0.25, 2.75),
+        position=(0, 0.48, 0)
+    )
+
+    # Headboard - faces the top wall
+    Entity(
+        parent=bed,
+        model='cube',
+        color=dark_wood,
+        scale=(2.05, 1.1, 0.16),
+        position=(0, 0.65, 1.48)
+    )
+
+    # Two pillows near the headboard
+    for x in [-0.45, 0.45]:
+
+        Entity(
+            parent=bed,
+            model='cube',
+            color=pillow_color,
+            scale=(0.72, 0.13, 0.48),
+            position=(x, 0.68, 1.05)
+        )
+
+    return bed
+
+
+
+    
 # ==================================
 # GRID TO 3D COORDINATE CONVERSION
 # ==================================
