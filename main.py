@@ -1538,6 +1538,176 @@ def create_refrigerator(position):
     return fridge
 
 
+# ==========================================
+# PLACE KITCHEN REFRIGERATOR
+# ==========================================
+
+if kitchen_cabinet is not None:
+
+    cabinet_row, cabinet_col = kitchen_cabinet.grid_position
+
+    refrigerator_position = find_free_cell(
+        (cabinet_row, cabinet_col - 1),
+        range(11, 20)
+    )
+
+    if refrigerator_position is not None:
+
+        fridge_row, fridge_col = refrigerator_position
+
+        refrigerator = create_refrigerator(
+            refrigerator_position
+        )
+
+        environment.add_wall(
+            fridge_row,
+            fridge_col
+        )
+
+        static_obstacle_entities[refrigerator_position] = refrigerator
+
+        print(
+            "Kitchen refrigerator created:",
+            refrigerator_position
+        )
+
+    else:
+        print("No available space for refrigerator!")
+
+
+# ==========================================
+# KITCHEN - SINK
+# ==========================================
+
+def create_kitchen_sink(parent, position):
+
+    sink = Entity(
+        parent=parent,
+        position=position
+    )
+
+    # Stainless steel sink rim
+    Entity(
+        parent=sink,
+        model='cube',
+        color=color.rgba32(170, 180, 185, 255),
+        scale=(0.85, 0.055, 0.65),
+        position=(0, 0, 0)
+    )
+
+    # Dark basin
+    Entity(
+        parent=sink,
+        model='cube',
+        color=color.rgba32(65, 75, 80, 255),
+        scale=(0.68, 0.035, 0.48),
+        position=(0, 0.035, 0)
+    )
+
+    # Basin bottom
+    Entity(
+        parent=sink,
+        model='cube',
+        color=color.rgba32(105, 115, 120, 255),
+        scale=(0.55, 0.015, 0.35),
+        position=(0, 0.055, 0)
+    )
+
+    # Faucet base
+    Entity(
+        parent=sink,
+        model='cylinder',
+        color=color.rgba32(160, 170, 175, 255),
+        scale=(0.09, 0.12, 0.09),
+        position=(0, 0.10, 0.32)
+    )
+
+    # Faucet vertical pipe
+    Entity(
+        parent=sink,
+        model='cylinder',
+        color=color.rgba32(190, 200, 205, 255),
+        scale=(0.045, 0.30, 0.045),
+        position=(0, 0.24, 0.32)
+    )
+
+    # Faucet spout
+    Entity(
+        parent=sink,
+        model='cube',
+        color=color.rgba32(190, 200, 205, 255),
+        scale=(0.05, 0.05, 0.22),
+        position=(0, 0.36, 0.22)
+    )
+
+    return sink
+
+
+# ==========================================
+# KITCHEN - COOKING STOVE
+# ==========================================
+
+def create_kitchen_stove(parent, position):
+
+    stove = Entity(
+        parent=parent,
+        position=position
+    )
+
+    # Black glass stove surface
+    Entity(
+        parent=stove,
+        model='cube',
+        color=color.rgba32(35, 38, 42, 255),
+        scale=(0.85, 0.045, 0.72)
+    )
+
+    # Four burners
+    for x in [-0.22, 0.22]:
+        for z in [-0.19, 0.19]:
+
+            # Burner outer ring
+            Entity(
+                parent=stove,
+                model='cylinder',
+                color=color.rgba32(105, 110, 115, 255),
+                scale=(0.17, 0.025, 0.17),
+                position=(x, 0.035, z)
+            )
+
+            # Burner center
+            Entity(
+                parent=stove,
+                model='cylinder',
+                color=color.rgba32(35, 35, 35, 255),
+                scale=(0.09, 0.03, 0.09),
+                position=(x, 0.055, z)
+            )
+
+    return stove
+
+
+# ==========================================
+# PLACE SINK AND STOVE
+# ==========================================
+
+if kitchen_cabinet is not None:
+
+    # Sink on the left side
+    kitchen_sink = create_kitchen_sink(
+        kitchen_cabinet,
+        position=(-0.70, 0.96, 0)
+    )
+
+    # Stove on the right side
+    kitchen_stove = create_kitchen_stove(
+        kitchen_cabinet,
+        position=(0.70, 0.96, 0)
+    )
+
+    print("Kitchen sink and stove created!")
+
+
 # ==================================
 # GRID TO 3D COORDINATE CONVERSION
 # ==================================
