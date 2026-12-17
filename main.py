@@ -1925,7 +1925,7 @@ def create_bed(position):
     bed.collider = BoxCollider(
         bed,
         center=Vec3(0, 0.25, 0),
-        size=Vec3(1.95, 0.5, 2.95)
+        size=Vec3(2.95, 0.5, 3.95)
     )
 
     wood = color.rgba32(115, 75, 45, 255)
@@ -1938,7 +1938,7 @@ def create_bed(position):
         parent=bed,
         model='cube',
         color=wood,
-        scale=(2.0, 0.35, 3.0),
+        scale=(3.0, 0.35, 4.0),
         position=(0, 0.18, 0)
     )
 
@@ -1947,7 +1947,7 @@ def create_bed(position):
         parent=bed,
         model='cube',
         color=mattress_color,
-        scale=(1.85, 0.25, 2.75),
+        scale=(2.85, 0.25, 3.75),
         position=(0, 0.48, 0)
     )
 
@@ -1956,23 +1956,65 @@ def create_bed(position):
         parent=bed,
         model='cube',
         color=dark_wood,
-        scale=(2.05, 1.1, 0.16),
+        scale=(3.05, 1.1, 0.16),
         position=(0, 0.65, 1.48)
     )
 
     # Two pillows near the headboard
-    for x in [-0.45, 0.45]:
+    for x in [-0.7, 0.7]:
 
         Entity(
             parent=bed,
             model='cube',
             color=pillow_color,
-            scale=(0.72, 0.13, 0.48),
+            scale=(1.0, 0.13, 0.55),
             position=(x, 0.68, 1.05)
         )
 
     return bed
 
+
+# ==========================================
+# BEDROOM - PLACE DOUBLE BED
+# ==========================================
+
+bedroom_columns = range(21, 29)
+
+bed_position = find_free_rectangle(
+    preferred_position=(2, 23),
+    room_columns=bedroom_columns,
+    width=3,
+    depth=4,
+    rotation=0
+)
+
+bed = None
+
+if bed_position is not None:
+
+    row, col = bed_position
+
+    bed = create_bed(bed_position)
+
+    bed.grid_position = bed_position
+
+    # Register all six occupied cells
+    for r in range(4):
+        for c in range(4):
+
+            obstacle_cell = (
+                row + r,
+                col + c
+            )
+
+            environment.add_wall(*obstacle_cell)
+
+            static_obstacle_entities[obstacle_cell] = bed
+
+    print("Bedroom double bed created:", bed_position)
+
+else:
+    print("No available space for the bedroom bed!")
 
 
     
