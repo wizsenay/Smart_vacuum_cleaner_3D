@@ -2107,6 +2107,211 @@ else:
     print("No available space for the wardrobe!")
 
 
+# ==========================================
+# BEDROOM - STUDY DESK
+# ==========================================
+
+def create_study_desk(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    desk = Entity(position=world_position)
+
+    desk.collider = BoxCollider(
+        desk,
+        center=Vec3(0, 0.7, 0),
+        size=Vec3(2.8, 1.4, 0.9)
+    )
+
+    wood = color.rgba32(125, 80, 48, 255)
+    dark_wood = color.rgba32(75, 48, 30, 255)
+
+    # Desk top
+    Entity(
+        parent=desk,
+        model='cube',
+        color=wood,
+        scale=(2.8, 0.12, 0.9),
+        position=(0, 1.35, 0)
+    )
+
+    # Two side supports
+    for x in [-1.15, 1.15]:
+
+        Entity(
+            parent=desk,
+            model='cube',
+            color=dark_wood,
+            scale=(0.15, 1.3, 0.8),
+            position=(x, 0.65, 0)
+        )
+
+    # Front drawer
+    Entity(
+        parent=desk,
+        model='cube',
+        color=dark_wood,
+        scale=(1.0, 0.3, 0.05),
+        position=(0, 1.05, -0.46)
+    )
+
+    # Drawer handle
+    Entity(
+        parent=desk,
+        model='cube',
+        color=color.rgba32(190, 165, 115, 255),
+        scale=(0.25, 0.04, 0.04),
+        position=(0, 1.05, -0.50)
+    )
+
+    return desk
+
+
+# ==========================================
+# BEDROOM - PLACE STUDY DESK
+# ==========================================
+
+study_desk_position = find_free_rectangle(
+    preferred_position=(14, 25),
+    room_columns=bedroom_columns,
+    width=3,
+    depth=1,
+    rotation=0
+)
+
+study_desk = None
+
+if study_desk_position is not None:
+
+    row, col = study_desk_position
+
+    study_desk = create_study_desk(
+        study_desk_position
+    )
+
+    study_desk.grid_position = study_desk_position
+
+    for offset in range(3):
+
+        obstacle_cell = (row, col + offset)
+
+        environment.add_wall(*obstacle_cell)
+
+        static_obstacle_entities[obstacle_cell] = study_desk
+
+    print("Study desk created:", study_desk_position)
+
+else:
+    print("No available space for study desk!")
+
+
+# ==========================================
+# BEDROOM - OFFICE CHAIR
+# ==========================================
+
+def create_office_chair(position):
+
+    chair = Entity(position=position)
+
+    black = color.rgba32(35, 38, 42, 255)
+    cushion_color = color.rgba32(65, 70, 76, 255)
+    metal = color.rgba32(110, 115, 120, 255)
+
+    # Central support
+    Entity(
+        parent=chair,
+        model='cylinder',
+        color=metal,
+        scale=(0.12, 0.65, 0.12),
+        position=(0, 0.35, 0)
+    )
+
+    # Seat
+    Entity(
+        parent=chair,
+        model='cube',
+        color=cushion_color,
+        scale=(0.9, 0.18, 0.85),
+        position=(0, 0.75, 0)
+    )
+
+    # Backrest
+    Entity(
+        parent=chair,
+        model='cube',
+        color=black,
+        scale=(0.85, 1.0, 0.16),
+        position=(0, 1.3, 0.35)
+    )
+
+    # Five chair legs and wheels
+    for angle in range(0, 360, 72):
+
+        leg = Entity(
+            parent=chair,
+            model='cube',
+            color=metal,
+            scale=(0.65, 0.07, 0.09),
+            position=(0, 0.12, 0),
+            rotation_y=angle
+        )
+
+        Entity(
+            parent=chair,
+            model='sphere',
+            color=black,
+            scale=0.16,
+            position=(
+                0.28 * math.sin(math.radians(angle)),
+                0.08,
+                0.28 * math.cos(math.radians(angle))
+            )
+        )
+
+    return chair
+
+
+# ==========================================
+# BEDROOM - PLACE OFFICE CHAIR
+# ==========================================
+
+office_chair = None
+
+if study_desk is not None:
+
+    desk_row, desk_col = study_desk.grid_position
+
+    chair_position = (
+        desk_row + 2,
+        desk_col + 1
+    )
+
+    free_position = find_free_cell(
+        chair_position,
+        bedroom_columns
+    )
+
+    if free_position is not None:
+
+        chair_world_position = obstacle_grid_to_world(
+            free_position
+        )
+        
+
+        office_chair = create_office_chair(
+            chair_world_position
+
+        )
+
+        office_chair.rotation_y = 180
+        office_chair.grid_position = free_position
+
+        environment.add_wall(*free_position)
+
+        static_obstacle_entities[free_position] = office_chair
+
+        print("Office chair created:", free_position)
+
 
 # ==================================
 # GRID TO 3D COORDINATE CONVERSION
@@ -2124,6 +2329,138 @@ def grid_to_world(position):
 # Place the 3D robot at the AI starting position
 
 robot.position = grid_to_world(ai_robot.get_position())
+
+# ==========================================
+# CHARGING STATION - WALL SIGN
+# ==========================================
+
+def create_charging_station_sign(position):
+
+    sign = Entity(
+        position=position,
+        rotation_y=0
+    )
+
+    # Colors
+    dark_frame = color.rgba32(25, 32, 40, 255)
+    green = color.rgba32(50, 230, 110, 255)
+    white = color.rgba32(240, 245, 245, 255)
+
+    # Main signboard
+    Entity(
+        parent=sign,
+        model='cube',
+        color=dark_frame,
+        scale=(3.2, 1.25, 0.12),
+        position=(0, 0, 0)
+    )
+
+    # Green border at top
+    Entity(
+        parent=sign,
+        model='cube',
+        color=green,
+        scale=(3.2, 0.045, 0.025),
+        position=(0, 0.62, -0.07)
+    )
+
+    # Battery outline
+    Entity(
+        parent=sign,
+        model='cube',
+        color=green,
+        scale=(0.48, 0.48, 0.04),
+        position=(-1.05, 0.08, -0.09)
+    )
+
+    # Battery interior
+    Entity(
+        parent=sign,
+        model='cube',
+        color=dark_frame,
+        scale=(0.37, 0.37, 0.045),
+        position=(-1.05, 0.08, -0.12)
+    )
+
+    # Battery positive terminal
+    Entity(
+        parent=sign,
+        model='cube',
+        color=green,
+        scale=(0.16, 0.12, 0.04),
+        position=(-1.05, 0.36, -0.09)
+    )
+
+    # Battery charging bolt
+    Text(
+        parent=sign,
+        text='⚡',
+        position=(-1.14, 0.00, -0.18),
+        scale=2.5,
+        color=green
+    )
+
+    # Main title
+    Text(
+        parent=sign,
+        text='CHARGING',
+        position=(-0.65, 0.20, -0.12),
+        scale=1.15,
+        color=white
+    )
+
+    Text(
+        parent=sign,
+        text='STATION',
+        position=(-0.65, -0.18, -0.12),
+        scale=1.15,
+        color=green
+    )
+
+    # Indicator light
+    Entity(
+        parent=sign,
+        model='sphere',
+        color=green,
+        scale=0.12,
+        position=(1.35, -0.43, -0.15)
+    )
+
+    return sign
+
+# ==========================================
+# CHARGING STATION - CIRCULAR MARKER
+# ==========================================
+
+
+def create_charging_marker(position):
+
+    marker = Entity(
+        position=position + Vec3(0, 0.15, 0)
+    )
+
+    # Very large, visible test circle
+    Entity(
+        parent=marker,
+        model='cylinder',
+        color=color.red,
+        scale=(6, 0.15, 6),
+        position=(0, 0, 0)
+    )
+
+    return marker
+
+
+
+charging_position = grid_to_world(environment.charging_station)
+
+charging_sign = create_charging_station_sign(
+    position=charging_position + Vec3(0, 2.5, -0.5)
+)
+
+charging_marker = create_charging_marker(
+    charging_position
+)
 
 # ==================================
 # 3D DIRT GENERATION
