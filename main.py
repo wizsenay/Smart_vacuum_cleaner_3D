@@ -1981,7 +1981,7 @@ def create_bed(position):
 bedroom_columns = range(21, 29)
 
 bed_position = find_free_rectangle(
-    preferred_position=(2, 23),
+    preferred_position=(0, 21),
     room_columns=bedroom_columns,
     width=3,
     depth=4,
@@ -2017,7 +2017,97 @@ else:
     print("No available space for the bedroom bed!")
 
 
-    
+# ==========================================
+# BEDROOM - WARDROBE
+# ==========================================
+
+def create_wardrobe(position):
+
+    world_position = obstacle_grid_to_world(position)
+
+    wardrobe = Entity(position=world_position)
+
+    wardrobe.collider = BoxCollider(
+        wardrobe,
+        center=Vec3(0, 1.0, 0),
+        size=Vec3(2.8, 2.0, 0.9)
+    )
+
+    wood = color.rgba32(125, 80, 48, 255)
+    dark_wood = color.rgba32(75, 48, 30, 255)
+    handle_color = color.rgba32(190, 165, 115, 255)
+
+    # Main body
+    Entity(
+        parent=wardrobe,
+        model='cube',
+        color=wood,
+        scale=(2.8, 2.0, 0.9),
+        position=(0, 1.0, 0)
+    )
+
+    # Three wardrobe doors
+    for x in [-0.9, 0, 0.9]:
+
+        Entity(
+            parent=wardrobe,
+            model='cube',
+            color=dark_wood,
+            scale=(0.85, 1.85, 0.045),
+            position=(x, 1.0, -0.47)
+        )
+
+        # Door handle
+        Entity(
+            parent=wardrobe,
+            model='cube',
+            color=handle_color,
+            scale=(0.045, 0.25, 0.06),
+            position=(x + 0.32, 1.0, -0.51)
+        )
+
+    return wardrobe
+
+
+
+# ==========================================
+# BEDROOM - PLACE WARDROBE
+# ==========================================
+
+wardrobe_position = find_free_rectangle(
+    preferred_position=(0, 26),
+    room_columns=bedroom_columns,
+    width=3,
+    depth=1,
+    rotation=0
+)
+
+wardrobe = None
+
+if wardrobe_position is not None:
+
+    row, col = wardrobe_position
+
+    wardrobe = create_wardrobe(wardrobe_position)
+
+    wardrobe.grid_position = wardrobe_position
+
+    # Register all three occupied cells
+    for offset in range(3):
+
+        obstacle_cell = (row, col + offset)
+
+        environment.add_wall(*obstacle_cell)
+
+        static_obstacle_entities[obstacle_cell] = wardrobe
+
+    print("Bedroom wardrobe created:", wardrobe_position)
+
+else:
+    print("No available space for the wardrobe!")
+
+
+
 # ==================================
 # GRID TO 3D COORDINATE CONVERSION
 # ==================================
@@ -2039,6 +2129,7 @@ robot.position = grid_to_world(ai_robot.get_position())
 # 3D DIRT GENERATION
 # ==================================
 
+environment.place_random_dirt(25)
 dirt_entities = {}
 
 for dirt_position in environment.dirt_locations:
@@ -2111,10 +2202,14 @@ def update_dashboard():
     )
 
     # Cleaning progress
-    progress = (
-        len(ai_robot.cleaned_cells)
-        / ai_robot.total_dirt
-    ) * 100
+    total_dirt = len(environment.dirt_locations)
+
+    if total_dirt > 0:
+        progress = (
+            len(ai_robot.cleaned_cells) / total_dirt
+        ) * 100
+    else:
+        progress = 0
 
     dashboard_progress.text = (
         f"CLEANING: {progress:.1f}%"
@@ -2292,7 +2387,7 @@ def choose_next_action():
     elif current_action == "RETURN":
         ai_robot.state = ai_robot.RETURNING
 
-    draw_path(current_path)
+    #draw_path(current_path)
 
     print("Calculated path:", current_path)
 
@@ -2301,7 +2396,7 @@ def choose_next_action():
 # INITIALIZE AUTONOMOUS SYSTEM
 # ==================================
 
-draw_path(current_path)
+#draw_path(current_path)
 
 
 # ==================================

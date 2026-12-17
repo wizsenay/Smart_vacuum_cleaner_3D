@@ -28,7 +28,7 @@ class Environment:
         self.charging_station = (2, 2)
 
         self.create_house()
-        self.place_random_dirt(25)
+        #self.place_random_dirt(25)
 
     def create_house(self):
 
